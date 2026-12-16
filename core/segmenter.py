@@ -1,10 +1,16 @@
+import re
+
 from pydantic import BaseModel
+
+
+TIMESTAMP = re.compile(r"^\[(?:(\d+):)?(\d{1,2}):([0-5]\d)\]\s*")
 
 
 class TranscriptSegment(BaseModel):
     id: str
     speaker: str | None = None
     text: str
+    start_seconds: int | None = None
 
 
 def segment_transcript(
@@ -26,6 +32,12 @@ def segment_transcript(
         if not line:
             continue
 
+        start_seconds = None
+        match = TIMESTAMP.match(line)
+        if match and (match[1] is None or int(match[2]) < 60):
+            start_seconds = int(match[1] or 0) * 3600 + int(match[2]) * 60 + int(match[3])
+            line = line[match.end():]
+
         speaker = None
         text = line
 
@@ -43,40 +55,10 @@ def segment_transcript(
         segment = TranscriptSegment(
             id=f"S{len(segments) + 1}",
             speaker=speaker,
-            text=text
+            text=text,
+            start_seconds=start_seconds
         )
 
         segments.append(segment)
 
     return segments
-
-from pathlib import Path
-
-from core.segmenter import segment_transcript
-from tools.transcript_tools import TranscriptTools
-
-
-transcript = Path(
-    "sample_meeting.txt"
-).read_text(encoding="utf-8-sig")
-
-segments = segment_transcript(transcript)
-
-tools = TranscriptTools(segments)
-
-print("\n=== SEGMENTS ===")
-
-for segment in segments:
-    print(segment.model_dump())
-
-print("\n=== SEARCH: PostgreSQL ===")
-
-print(
-    tools.search_transcript("PostgreSQL")
-)
-
-print("\n=== CONTEXT FOR S3 ===")
-
-print(
-    tools.get_context("S3")
-)

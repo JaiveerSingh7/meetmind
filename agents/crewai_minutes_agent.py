@@ -5,9 +5,9 @@ from crewai import Agent, Task, Crew, Process
 from crewai.tools import tool
 from pydantic import BaseModel, Field
 
+from core.gemini import meeting_llm
 from core.segmenter import TranscriptSegment
 from tools.transcript_tools import TranscriptTools
-from agents.crewai_decision_agent import llm
 
 
 # -------------------------------------
@@ -30,6 +30,7 @@ class UnresolvedItem(BaseModel):
 
 
 class MinutesResult(BaseModel):
+    tldr: str = ""
     summary: str
     discussion_points: list[DiscussionPoint] = Field(
         default_factory=list
@@ -115,8 +116,8 @@ def run_crewai_minutes_agent(
             get_context
         ],
 
-        llm=llm,
-        verbose=True,
+        llm=meeting_llm(),
+        verbose=False,
         allow_delegation=False,
         max_iter=6
     )
@@ -131,7 +132,14 @@ def run_crewai_minutes_agent(
             "meeting transcript.\n\n"
 
             "Your responsibilities:\n"
-            "1. Generate a concise overall summary.\n"
+            "1. Write two separate fields: tldr and summary. The TL;DR is one or two "
+            "sentences leading with the most consequential outcome or next step. "
+            "The summary gives a colleague who missed the meeting enough context to act. "
+            "Use two to four short paragraphs separated by blank lines, covering the "
+            "purpose, the reasoning behind important outcomes, and dependencies or "
+            "remaining questions when discussed. For brief meetings, use two "
+            "substantive paragraphs if the transcript supports them. Avoid filler, "
+            "unsupported details, and repeating the TL;DR verbatim. Use plain text.\n"
             "2. Identify important discussion topics.\n"
             "3. Summarize each topic accurately.\n"
             "4. Identify unresolved questions "
@@ -154,7 +162,7 @@ def run_crewai_minutes_agent(
 
         expected_output=(
             "Structured meeting minutes containing "
-            "an overall summary, discussion points "
+            "a TL;DR, a detailed multi-paragraph summary, discussion points "
             "and unresolved items with evidence IDs."
         ),
 
@@ -170,8 +178,9 @@ def run_crewai_minutes_agent(
         agents=[minutes_agent],
         tasks=[minutes_task],
         process=Process.sequential,
-        verbose=True,
-        memory=False
+        verbose=False,
+        memory=False,
+        tracing=False
     )
 
     result = crew.kickoff()
@@ -211,6 +220,7 @@ def run_crewai_minutes_agent(
     ]
 
     return MinutesResult(
+        tldr=output.tldr,
         summary=output.summary,
         discussion_points=valid_discussions,
         unresolved_items=valid_unresolved

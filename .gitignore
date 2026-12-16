@@ -1,0 +1,12 @@
+.env
+.venv/
+.python/
+.uv-cache/
+__pycache__/
+.pytest_cache/
+.meetmind/
+demo-media/*
+!demo-media/.gitkeep
+meeting-recordings/*.mp4
+meeting-recordings/*.part
+meeting-recordings/*.tmp

@@ -5,9 +5,9 @@ from crewai import Agent, Task, Crew, Process
 from crewai.tools import tool
 from pydantic import BaseModel, Field
 
+from core.gemini import meeting_llm
 from core.segmenter import TranscriptSegment
 from tools.transcript_tools import TranscriptTools
-from agents.crewai_decision_agent import llm
 
 
 # -------------------------------------
@@ -105,8 +105,8 @@ def run_crewai_action_agent(
             get_context
         ],
 
-        llm=llm,
-        verbose=True,
+        llm=meeting_llm(),
+        verbose=False,
         allow_delegation=False,
         max_iter=6
     )
@@ -122,7 +122,8 @@ def run_crewai_action_agent(
 
             "Rules:\n"
             "1. Extract explicit assignments "
-            "and commitments only.\n"
+            "and commitments made during this meeting only. General duties, "
+            "ongoing work mentioned in updates, and past assignments are not new action items.\n"
             "2. Do not invent tasks.\n"
             "3. Identify owners only when supported "
             "by the transcript.\n"
@@ -161,8 +162,9 @@ def run_crewai_action_agent(
         agents=[action_agent],
         tasks=[action_task],
         process=Process.sequential,
-        verbose=True,
-        memory=False
+        verbose=False,
+        memory=False,
+        tracing=False
     )
 
     result = crew.kickoff()

@@ -89,6 +89,7 @@ class MeetingFlow(Flow):
         Step 4: Combine all results.
         """
         report = {
+            "tldr": self.state["minutes"].tldr,
             "summary": self.state["minutes"].summary,
 
             "discussion_points": [

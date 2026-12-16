@@ -6,9 +6,10 @@ from crewai import Agent, Task, Crew, Process
 from crewai.tools import tool
 from pydantic import BaseModel, Field
 
+from core.gemini import meeting_llm
 from core.segmenter import TranscriptSegment
 from tools.transcript_tools import TranscriptTools
-from agents.crewai_decision_agent import llm, DecisionResult
+from agents.crewai_decision_agent import DecisionResult
 from agents.crewai_action_agent import ActionResult
 from agents.crewai_minutes_agent import MinutesResult
 
@@ -194,8 +195,8 @@ def run_verification_agent(
         ),
 
         tools=[get_context],
-        llm=llm,
-        verbose=True,
+        llm=meeting_llm(),
+        verbose=False,
         allow_delegation=False,
         max_iter=8
     )
@@ -214,7 +215,10 @@ def run_verification_agent(
             "supported by its cited evidence.\n"
             "2. Use get_context when the evidence "
             "does not establish enough context.\n"
-            "3. A suggestion is not a decision.\n"
+            "3. A decision must settle a substantive choice. Mark a "
+            "suggestion or standalone task assignment classified as a "
+            "decision as unsupported, even if the task was agreed. "
+            "A prior approval merely reported in this meeting is historical context.\n"
             "4. A proposed task is not necessarily "
             "an accepted commitment.\n"
             "5. For action items, verify the task, "
@@ -253,8 +257,9 @@ def run_verification_agent(
         agents=[verifier],
         tasks=[task],
         process=Process.sequential,
-        verbose=True,
-        memory=False
+        verbose=False,
+        memory=False,
+        tracing=False
     )
 
     output = crew.kickoff()
