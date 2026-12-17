@@ -3,7 +3,9 @@ import re
 from pydantic import BaseModel
 
 
-TIMESTAMP = re.compile(r"^\[(?:(\d+):)?(\d{1,2}):([0-5]\d)\]\s*")
+TIMESTAMP = re.compile(r"^\[(?:(\d+):)?(\d{1,3}):([0-5]\d)\]\s*")
+# The colon in "3:30" or "https://" does not end a speaker name.
+SPEAKER = re.compile(r"^([^:]{0,40}):(?!//|(?<=\d:)\d)(.*)$")
 
 
 class TranscriptSegment(BaseModel):
@@ -41,13 +43,10 @@ def segment_transcript(
         speaker = None
         text = line
 
-        if ":" in line:
-            possible_speaker, content = line.split(":", 1)
-
-            # Avoid treating long sentences as speaker names.
-            if len(possible_speaker.strip()) <= 40:
-                speaker = possible_speaker.strip()
-                text = content.strip()
+        # Avoid treating long sentences as speaker names.
+        if match := SPEAKER.match(line):
+            speaker = match[1].strip()
+            text = match[2].strip()
 
         if not text:
             continue
@@ -62,3 +61,9 @@ def segment_transcript(
         segments.append(segment)
 
     return segments
+
+
+def time_label(seconds):
+    hours, remain = divmod(seconds, 3600)
+    minutes, seconds = divmod(remain, 60)
+    return f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"

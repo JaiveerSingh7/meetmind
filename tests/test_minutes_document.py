@@ -37,3 +37,9 @@ class DocumentTests(TestCase):
         self.assertEqual(len(doc.tables), 0)
         self.assertEqual(doc.core_properties.subject, "Approved minutes")
         self.assertNotIn("Send notes", minutes_text(report))
+
+    def test_word_drops_characters_xml_cannot_store(self):
+        draft = {**DRAFT, "summary": "Release\x02 planning"}
+        doc = Document(BytesIO(minutes_docx(minutes_export("Plan\x0b B", TRANSCRIPT, draft, draft))))
+        self.assertEqual(doc.core_properties.title, "Plan B")
+        self.assertIn("Release planning", [p.text for p in doc.paragraphs])

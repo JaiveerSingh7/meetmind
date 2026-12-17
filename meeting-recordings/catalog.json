@@ -6,7 +6,8 @@
     "seconds": 265,
     "bytes": 25123733,
     "coverage": "Complete recording",
-    "source": "https://archive.org/details/cowftx-Special_City_Council_Meeting_December_23_2024"
+    "source": "https://archive.org/details/cowftx-Special_City_Council_Meeting_December_23_2024",
+    "download": "https://archive.org/download/cowftx-Special_City_Council_Meeting_December_23_2024/Special_City_Council_Meeting_December_23_2024.mp4"
   },
   {
     "file": "02-foia-advisory-committee-2024-09-09-excerpt.mp4",
@@ -15,7 +16,9 @@
     "seconds": 420,
     "bytes": 23898257,
     "coverage": "Excerpt 07:50–14:50",
-    "source": "https://commons.wikimedia.org/wiki/File:FOIA_Advisory_Committee_Meeting.webm"
+    "source": "https://commons.wikimedia.org/wiki/File:FOIA_Advisory_Committee_Meeting.webm",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/transcoded/b/b6/FOIA_Advisory_Committee_Meeting.webm/FOIA_Advisory_Committee_Meeting.webm.240p.vp9.webm",
+    "start": 470
   },
   {
     "file": "03-national-space-council-2020-05-19-excerpt.mp4",
@@ -24,7 +27,9 @@
     "seconds": 420,
     "bytes": 21727631,
     "coverage": "Excerpt 56:00–1:03:00",
-    "source": "https://commons.wikimedia.org/wiki/File:Seventh_Meeting_of_the_National_Space_Council.webm"
+    "source": "https://commons.wikimedia.org/wiki/File:Seventh_Meeting_of_the_National_Space_Council.webm",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7c/Seventh_Meeting_of_the_National_Space_Council.webm/Seventh_Meeting_of_the_National_Space_Council.webm.240p.vp9.webm",
+    "start": 3360
   },
   {
     "file": "04-lubbock-special-council-2024-11-14.mp4",
@@ -33,8 +38,8 @@
     "seconds": 462,
     "bytes": 46520113,
     "source": "https://archive.org/details/lubbtx-Special_City_Council_Meeting_November_14_2024",
-    "asset": "https://archive.org/download/lubbtx-Special_City_Council_Meeting_November_14_2024/Special_City_Council_Meeting_November_14_2024.mp4",
-    "coverage": "Complete recording"
+    "coverage": "Complete recording",
+    "download": "https://archive.org/download/lubbtx-Special_City_Council_Meeting_November_14_2024/Special_City_Council_Meeting_November_14_2024.mp4"
   },
   {
     "file": "05-freeport-special-council-2020-05-15.mp4",
@@ -43,8 +48,8 @@
     "seconds": 488,
     "bytes": 50983221,
     "source": "https://archive.org/details/cofil-Freeport_Special_City_Council_Meeting_-_5_15_2020",
-    "asset": "https://archive.org/download/cofil-Freeport_Special_City_Council_Meeting_-_5_15_2020/Freeport_Special_City_Council_Meeting_-_5_15_2020.mp4",
-    "coverage": "Complete recording"
+    "coverage": "Complete recording",
+    "download": "https://archive.org/download/cofil-Freeport_Special_City_Council_Meeting_-_5_15_2020/Freeport_Special_City_Council_Meeting_-_5_15_2020.mp4"
   },
   {
     "file": "06-hardeeville-special-council-2025-01-21.mp4",
@@ -53,8 +58,8 @@
     "seconds": 656,
     "bytes": 62561491,
     "source": "https://archive.org/details/hrdvsc-Special_City_Council_Meeting_January_21_2025_Hardeeville_Declares_State_of_Emergency",
-    "asset": "https://archive.org/download/hrdvsc-Special_City_Council_Meeting_January_21_2025_Hardeeville_Declares_State_of_Emergency/Special_City_Council_Meeting_January_21_2025_Hardeeville_Declares_State_of_Emergency.mp4",
-    "coverage": "Complete recording"
+    "coverage": "Complete recording",
+    "download": "https://archive.org/download/hrdvsc-Special_City_Council_Meeting_January_21_2025_Hardeeville_Declares_State_of_Emergency/Special_City_Council_Meeting_January_21_2025_Hardeeville_Declares_State_of_Emergency.mp4"
   },
   {
     "file": "07-alexandria-school-board-2020-06-08.mp4",
@@ -63,8 +68,8 @@
     "seconds": 612,
     "bytes": 59379830,
     "source": "https://archive.org/details/acpstv-June_08_2020_Special_Call_School_Board_Meeting",
-    "asset": "https://archive.org/download/acpstv-June_08_2020_Special_Call_School_Board_Meeting/June_08_2020_Special_Call_School_Board_Meeting.mp4",
-    "coverage": "Complete recording"
+    "coverage": "Complete recording",
+    "download": "https://archive.org/download/acpstv-June_08_2020_Special_Call_School_Board_Meeting/June_08_2020_Special_Call_School_Board_Meeting.mp4"
   },
   {
     "file": "08-arlington-school-committee-2023-08-18.mp4",
@@ -73,8 +78,8 @@
     "seconds": 717,
     "bytes": 69171708,
     "source": "https://archive.org/details/acmima-School_Committee_Meeting_-_August_18_2023",
-    "asset": "https://archive.org/download/acmima-School_Committee_Meeting_-_August_18_2023/School_Committee_Meeting_-_August_18_2023.mp4",
-    "coverage": "Complete recording"
+    "coverage": "Complete recording",
+    "download": "https://archive.org/download/acmima-School_Committee_Meeting_-_August_18_2023/School_Committee_Meeting_-_August_18_2023.mp4"
   },
   {
     "file": "09-aiken-planning-commission-2017-04-11.mp4",
@@ -83,8 +88,8 @@
     "seconds": 388,
     "bytes": 40361404,
     "source": "https://archive.org/details/coasc-Aiken_Planning_Commission_Meeting_-_April_11_2017",
-    "asset": "https://archive.org/download/coasc-Aiken_Planning_Commission_Meeting_-_April_11_2017/Aiken_Planning_Commission_Meeting_-_April_11_2017.mp4",
-    "coverage": "Complete recording"
+    "coverage": "Complete recording",
+    "download": "https://archive.org/download/coasc-Aiken_Planning_Commission_Meeting_-_April_11_2017/Aiken_Planning_Commission_Meeting_-_April_11_2017.mp4"
   },
   {
     "file": "10-larimer-county-planning-commission-2022-10-19.mp4",
@@ -93,7 +98,7 @@
     "seconds": 794,
     "bytes": 76067663,
     "source": "https://archive.org/details/lrmcoco-Larimer_County_Planning_Commission_Meeting_10_19_22",
-    "asset": "https://archive.org/download/lrmcoco-Larimer_County_Planning_Commission_Meeting_10_19_22/Larimer_County_Planning_Commission_Meeting_10_19_22.mp4",
-    "coverage": "Complete recording"
+    "coverage": "Complete recording",
+    "download": "https://archive.org/download/lrmcoco-Larimer_County_Planning_Commission_Meeting_10_19_22/Larimer_County_Planning_Commission_Meeting_10_19_22.mp4"
   }
 ]

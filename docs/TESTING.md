@@ -2,16 +2,16 @@
 
 ## Repeat the checks
 
-Run the local suite from the repository root. It uses temporary databases and mocks Gemini for failure cases.
+Run the local suite from the repository root. It uses temporary databases, fake speech models, and fake Gemini replies, so it costs nothing. Two audio format tests need FFmpeg and are skipped without it.
 
 ```sh
-.venv/bin/python -m unittest tests.test_minutes_document tests.test_workspace tests.test_workspace_ui -v
+.venv/bin/python -m unittest discover -s tests
 ```
 
-Run the sample directly through the live four-agent pipeline using the project's Gemini configuration.
+The remaining checks use Gemini and are billed. This one sends the sample transcript through the full pipeline and confirms that an invented surname is caught. It sends no audio.
 
 ```sh
-.venv/bin/python -m tests.test_meeting_flow
+.venv/bin/python -m tests.live_check
 ```
 
 For the browser checks, install Playwright in the project environment and start the app with a fresh test database.
@@ -26,12 +26,23 @@ In a second terminal:
 
 ```sh
 .venv/bin/python -m tests.browser_smoke
-.venv/bin/python -m tests.browser_smoke --recording demo-media/foia-advisory-2024.mp4
+.venv/bin/python -m tests.browser_smoke --recording meeting-recordings/02-foia-advisory-committee-2024-09-09-excerpt.mp4
 ```
 
 The two browser runs use Gemini. The recording command expects the public clip prepared in the [showcase guide](SHOWCASE.md).
 
 ## Observed results
+
+### Local transcription and summary check, December 17, 2026
+
+- **Local transcription:** all ten example meetings were transcribed without a Gemini key.
+- **Inverted audio:** the Larimer County recording has one inverted channel. Mixing it to mono removed the speech, and Gemini had invented dialogue for it. With the correction, the whole meeting is transcribed.
+- **Names:** Whisper heard the FOIA committee chair as “Alina Simo”. Gemini had written “Elena, CMO”, and the draft then invented “Elena Kagan”. The correct name is Alina Semo.
+- **Summary check:** across nine live runs on three texts, it flagged the invented surname and all planted errors, with no false alarms.
+
+### Earlier runs
+
+These used the previous method, which sent recordings to Gemini.
 
 - **Local suite** exercised timestamp parsing, review validation, filtered exports, preservation of the original AI draft, stale revision protection, Gemini file cleanup, invalid text encoding, transcript limits, recording replacement, retry after a failed analysis, Word document structure, and rejection filtering in the Word export.
 - **Chromium** rendered the intake at 1440 px and 390 px without horizontal overflow. The sample and the FOIA upload both passed navigation, review, approval/rejection, Markdown and JSON download, and opening the saved review from a new browser session. The FOIA run also tested upload, Gemini transcription, and jumping to a recording cue.

@@ -25,19 +25,12 @@ class TranscriptTools:
 
         return segment.model_dump()
 
-    def search_transcript(self, query: str):
+    def known_ids(self, ids: list[str]) -> list[str]:
         """
-        Search transcript segments using keywords.
+        Keep the IDs that exist, once each. Models also write them as "[S3]".
         """
-        query = query.lower()
-
-        results = []
-
-        for segment in self.segments:
-            if query in segment.text.lower():
-                results.append(segment.model_dump())
-
-        return results
+        cleaned = (segment_id.strip("[] ") for segment_id in ids)
+        return list(dict.fromkeys(i for i in cleaned if i in self.segment_map))
 
     def get_context(
         self,

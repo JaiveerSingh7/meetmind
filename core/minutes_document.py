@@ -9,6 +9,14 @@ from docx.shared import Inches, Pt, RGBColor
 from core.review import SECTIONS
 
 
+# Word files are XML, which cannot store these. Pasted text can contain them.
+CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+
+
+def word_text(text):
+    return CONTROL_CHARACTERS.sub("", text)
+
+
 def summary_paragraphs(summary):
     return [text.strip() for text in re.split(r"\n\s*\n", summary) if text.strip()]
 
@@ -93,7 +101,8 @@ def minutes_text(report):
 
 def minutes_docx(report):
     document = Document()
-    document.core_properties.title = report["title"]
+    title = word_text(report["title"])
+    document.core_properties.title = title
     document.core_properties.subject = review_label(report)
     section = document.sections[0]
     section.top_margin = section.bottom_margin = Inches(0.76)
@@ -106,7 +115,7 @@ def minutes_docx(report):
         font.size = Pt(font_size)
         font.color.rgb = RGBColor.from_string(color)
     document.add_paragraph(review_label(report), style="Subtitle")
-    document.add_heading(report["title"], level=0)
+    document.add_heading(title, level=0)
     for heading, kind, items in minutes_content(report):
         document.add_heading(heading, level=1)
         if kind == "table" and items:
@@ -121,13 +130,13 @@ def minutes_docx(report):
             for values in items:
                 cells = table.add_row().cells
                 for cell, value, width in zip(cells, values, widths):
-                    cell.text = value
+                    cell.text = word_text(value)
                     cell.width = width
         elif kind == "table":
             document.add_paragraph("No action items recorded.")
         else:
             for item in items:
-                document.add_paragraph(item, style="List Bullet" if kind == "list" else "Normal")
+                document.add_paragraph(word_text(item), style="List Bullet" if kind == "list" else "Normal")
     output = BytesIO()
     document.save(output)
     return output.getvalue()

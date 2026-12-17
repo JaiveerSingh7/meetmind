@@ -3,6 +3,8 @@
 10 public meeting videos in MP4 format, about 454 MiB total.
 The two excerpts are marked in the table. The other files are complete as published by their archives. Every MP4 was checked by decoding its audio and video from start to finish.
 
+Run `bash scripts/download-example-meetings.sh` from the project folder to get all ten, or add numbers such as `01 02` to choose.
+
 In MeetMind, choose **New meeting → Recording → Try a public meeting**, select a video, then
 select **Transcribe recording**. You can also upload an MP4 from this folder.
 

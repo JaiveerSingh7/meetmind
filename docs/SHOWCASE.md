@@ -13,16 +13,16 @@
 Install `curl` and FFmpeg, then run:
 
 ```sh
-bash scripts/download-demo-media.sh
+bash scripts/download-example-meetings.sh 01 02 03
 ```
 
-The script prepares two seven-minute excerpts and downloads one complete meeting recording as playable MP4s under `demo-media/`. All three are already available in this workspace. The files are excluded from Git. The script reuses a local excerpt when it already exists.
+The numbers choose recordings from [the catalog](../meeting-recordings/README.md). Without numbers, the script prepares all ten, about 454 MiB. It saves them in `meeting-recordings/`, where the app lists them under **Try a public meeting**. Git ignores the files, and the script keeps any that already exist.
 
-| Local file | Source and coverage | What to demonstrate |
+| File in `meeting-recordings/` | Source and coverage | What to demonstrate |
 | --- | --- | --- |
-| `demo-media/foia-advisory-2024.mp4` | 07:50–14:50 of the U.S. National Archives FOIA Advisory Committee meeting, September 9, 2024 | Opening remarks and the charter renewal as historical context. |
-| `demo-media/national-space-council-2020.mp4` | 56:00–1:03:00 of NASA's Seventh Meeting of the National Space Council, May 19, 2020 | Multiple speakers, discussion of space policy, and the distinction between ongoing responsibility and a new assignment. |
-| `demo-media/wichita-falls-council-2024.mp4` | Complete 4:25 recording of the Wichita Falls special meeting, December 23, 2024 | A full meeting with a formal ordinance and vote. |
+| `02-foia-advisory-committee-2024-09-09-excerpt.mp4` | 07:50–14:50 of the U.S. National Archives FOIA Advisory Committee meeting, September 9, 2024 | Opening remarks and the charter renewal as historical context. |
+| `03-national-space-council-2020-05-19-excerpt.mp4` | 56:00–1:03:00 of NASA's Seventh Meeting of the National Space Council, May 19, 2020 | Multiple speakers, discussion of space policy, and the distinction between ongoing responsibility and a new assignment. |
+| `01-wichita-falls-special-council-2024-12-23.mp4` | Complete 4:25 recording of the Wichita Falls special meeting, December 23, 2024 | A full meeting with a formal ordinance and vote. |
 
 The FOIA excerpt is trimmed and re-encoded from the U.S. National Archives recording. Wikimedia Commons lists the recording under CC BY 3.0 and marks its license review pending. The official archives page provides independent meeting materials and certified minutes. [Wikimedia source](https://commons.wikimedia.org/wiki/File:FOIA_Advisory_Committee_Meeting.webm) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) · [National Archives meeting materials](https://www.archives.gov/ogis/foia-advisory-committee/2024-2026-term/meetings/foiaac-9-9-2024)
 

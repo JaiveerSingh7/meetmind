@@ -1,3 +1,4 @@
+import re
 from copy import deepcopy
 
 from core.segmenter import segment_transcript
@@ -9,6 +10,19 @@ SECTIONS = {
     "discussion_points": ("Discussion", "P", "summary"),
     "unresolved_items": ("Open questions", "U", "description"),
 }
+
+# Split after a sentence, but not after an initial or a title such as "Dr."
+SENTENCE_END = re.compile(
+    r"(?<=[.!?])(?<!\b[A-Z]\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)(?<!\bSt\.)\s+|\n+"
+)
+
+
+def summary_statements(report):
+    """Yield (ID, field, sentence) for the parts of the draft that cite no evidence."""
+    for field, prefix in (("tldr", "T"), ("summary", "M")):
+        sentences = filter(None, map(str.strip, SENTENCE_END.split(report.get(field, ""))))
+        for number, sentence in enumerate(sentences, start=1):
+            yield f"{prefix}{number}", field, sentence
 
 
 def claims(report):
@@ -75,6 +89,12 @@ def minutes_export(title, transcript, draft, reviewed):
         "review_status": "approved" if approved else "draft",
         **{section: [] for section in SECTIONS},
     }
+    export["summary_checks"] = [
+        {"field": field, "statement": sentence, "status": verdicts[sid]["status"],
+         "explanation": verdicts[sid]["explanation"]}
+        for sid, field, sentence in summary_statements(draft)
+        if sid in verdicts and verdicts[sid]["status"] != "supported" and sentence in export[field]
+    ]
     used_ids = set()
     for claim_id, section, item in visible:
         edited = any(value != item.get(key) for key, value in original[claim_id].items())
@@ -106,7 +126,7 @@ def markdown_minutes(export):
             if section == "action_items":
                 text += f" — Owner: {item['owner'] or 'Unassigned'} · Due: {item['deadline'] or 'Unspecified'}"
             citations = ", ".join(item["evidence_segment_ids"])
-            lines.append(f"- {text} ({citations})")
+            lines.append(f"- {text} ({citations})" if citations else f"- {text}")
         if not export[section]:
             lines.append("No approved items.")
 

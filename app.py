@@ -11,13 +11,13 @@ from core.gemini import GEMINI_MODEL, gemini_api_key
 from core.library import MeetingLibrary, ReviewConflict
 from core.minutes_document import brief, minutes_docx, minutes_html, minutes_text
 from core.review import SECTIONS, apply_review, claims, markdown_minutes, minutes_export
-from core.segmenter import segment_transcript
+from core.segmenter import segment_transcript, time_label
 from core.transcription import RECORDING_TYPES, transcribe_recording
 from flows.meeting_flow import MeetingFlow
 
 
 ROOT = Path(__file__).resolve().parent
-MAX_TRANSCRIPT_CHARS = 60_000
+MAX_TRANSCRIPT_CHARS = 200_000
 REVIEW_CHOICES = {"pending": "Pending", "approve": "Approve", "reject": "Reject"}
 LOGGER = logging.getLogger(__name__)
 CLIPBOARD_SCRIPT = (ROOT / "ui" / "clipboard.js").read_text(encoding="utf-8")
@@ -124,25 +124,28 @@ def render_intake(library):
                     revision, disabled=recording is not None,
                 )
                 has_recording = recording is not None or example is not None
-                st.caption("Gemini transcribes the recording. You can edit the transcript before analysis.")
+                st.caption("The recording is transcribed on this computer. You can edit the transcript before analysis.")
                 if has_recording:
                     source_name = recording.name if recording is not None else example.name
                     mime = RECORDING_TYPES[source_name.rsplit(".", 1)[-1].lower()]
                 if st.button("Transcribe recording", disabled=not has_recording, key="transcribe"):
                     reset_recording()
                     with st.spinner("Transcribing the recording…", show_time=True):
+                        progress = st.empty()
                         try:
                             source_file = (nullcontext(recording) if recording is not None
                                            else example.open("rb"))
                             with source_file as audio_or_video:
                                 st.session_state.recording_transcript = transcribe_recording(
-                                    audio_or_video, source_name
+                                    audio_or_video, source_name,
+                                    lambda step, done: progress.progress(done, step),
                                 )
                         except ValueError as exc:
                             st.error(str(exc))
                         except Exception as exc:
                             LOGGER.warning("Recording transcription failed (%s)", type(exc).__name__)
-                            st.error("Transcription failed. Check the file, Gemini quota and connection, then retry.")
+                            st.error("Transcription failed. The first run downloads the speech models, so check your connection, then retry.")
+                        progress.empty()
                 transcript = ""
                 if has_recording and "recording_transcript" in st.session_state:
                     transcript = st.text_area(
@@ -167,7 +170,7 @@ def render_intake(library):
                         transcript = ""
                         st.error("Upload a UTF-8 text file.")
 
-            st.caption("Gemini receives the input you submit. MeetMind saves the meeting on this computer.")
+            st.caption("Gemini receives the transcript text, never the recording. MeetMind saves the meeting on this computer.")
             if st.button("Generate draft", type="primary", key="analyze", disabled=not transcript.strip()):
                 if len(transcript) > MAX_TRANSCRIPT_CHARS:
                     st.error(f"Use a transcript under {MAX_TRANSCRIPT_CHARS:,} characters. Split longer meetings into agenda sections.")
@@ -192,12 +195,6 @@ def render_intake(library):
                         return
                 open_meeting(meeting_id)
                 st.rerun()
-
-
-def time_label(seconds):
-    hours, remain = divmod(seconds, 3600)
-    minutes, seconds = divmod(remain, 60)
-    return f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
 
 
 def copy_control(label, plain, rich=""):
@@ -229,6 +226,9 @@ def render_minutes(report):
             if report["review_status"] == "draft":
                 st.caption("Draft exports are marked pending review.")
     with paper:
+        if report["review_status"] == "draft" and (count := len(report["summary_checks"])):
+            st.warning(f"{count} {'sentence' if count == 1 else 'sentences'} in the TL;DR or summary could not "
+                       "be confirmed from the transcript. Check the Review tab.")
         st.html(f'<article class="minutes-paper">{minutes_html(report, include_title=False)}</article>')
 
 
@@ -254,7 +254,7 @@ def render_source(library, meeting, segments):
             if cue:
                 start = timed[cue].start_seconds
                 st.text(timed[cue].text)
-            st.caption("Cue times are estimated by Gemini.")
+            st.caption("Cue times are approximate.")
         mime, data = recording
         if mime.startswith("video/"):
             st.video(data, format=mime, start_time=start)
@@ -262,6 +262,28 @@ def render_source(library, meeting, segments):
             st.audio(data, format=mime, start_time=start)
     st.text_area("Transcript text", meeting["transcript"], height=420, disabled=True,
                  key=f"read_{meeting['id']}")
+
+
+def verdict_badge(status):
+    color = {"supported": "green", "unsupported": "red", "needs_review": "orange"}[status]
+    st.badge(f"AI draft verdict · {status.replace('_', ' ')}", color=color)
+
+
+def render_summary_check(document, verdicts, field, prefix):
+    if f"{prefix}1" not in verdicts:
+        st.caption("This draft was made before the AI checked summaries. Compare it with the transcript.")
+        return
+    problems = [check for check in document["summary_checks"] if check["field"] == field]
+    if not problems:
+        if all(v["status"] == "supported" for sid, v in verdicts.items() if sid.startswith(prefix)):
+            verdict_badge("supported")
+        else:
+            st.caption("You changed the sentences the AI questioned.")
+    for problem in problems:
+        with st.container(border=True):
+            verdict_badge(problem["status"])
+            st.text(problem["statement"])
+            st.text(problem["explanation"])
 
 
 def render_review(library, meeting):
@@ -307,8 +329,10 @@ def render_review(library, meeting):
         edits = {}
         with st.form(form_key):
             tldr = st.text_area("TL;DR", brief(document), height=95)
+            render_summary_check(document, verdicts, "tldr", "T")
             summary = st.text_area("Meeting summary", current["summary"], height=220,
                                    help="Use blank lines between paragraphs.")
+            render_summary_check(document, verdicts, "summary", "M")
             for section, (label, _, _) in SECTIONS.items():
                 st.subheader(label)
                 section_items = [entry for entry in items if entry[1] == section]
@@ -333,9 +357,7 @@ def render_review(library, meeting):
                                                                 key=f"{form_key}_{claim_id}_deadline")
                         verdict = verdicts.get(claim_id)
                         if verdict:
-                            verdict_label = verdict["status"].replace("_", " ")
-                            color = {"supported": "green", "unsupported": "red", "needs_review": "orange"}[verdict["status"]]
-                            st.badge(f"AI draft verdict · {verdict_label}", color=color)
+                            verdict_badge(verdict["status"])
                         with st.expander(f"Evidence · {claim_id}"):
                             for sid in item["evidence_segment_ids"]:
                                 if sid in segments:

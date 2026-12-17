@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+from google.genai import types
 
 
 os.environ.setdefault("CREWAI_DISABLE_TELEMETRY", "true")
@@ -16,6 +17,11 @@ def gemini_api_key() -> str:
     return key
 
 
+def request_options():
+    """Limit each Gemini request to 90 seconds and retry temporary failures."""
+    return types.HttpOptions(timeout=90_000, retry_options=types.HttpRetryOptions(attempts=4))
+
+
 def meeting_llm():
     from crewai import LLM
 
@@ -23,5 +29,6 @@ def meeting_llm():
         model=f"gemini/{GEMINI_MODEL}",
         api_key=gemini_api_key(),
         temperature=0,
-        timeout=90,
+        # CrewAI's Gemini provider ignores its own timeout option.
+        client_params={"http_options": request_options()},
     )

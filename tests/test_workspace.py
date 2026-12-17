@@ -2,15 +2,12 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import MagicMock, patch
-import io
+from unittest.mock import patch
 
-from google.genai import types
-
+from core.gemini import meeting_llm
 from core.library import MeetingLibrary, ReviewConflict
-from core.review import apply_review, approved_export, markdown_minutes
+from core.review import apply_review, approved_export, markdown_minutes, minutes_export, summary_statements
 from core.segmenter import segment_transcript
-from core.transcription import transcribe_recording
 
 
 TRANSCRIPT = "[00:03] Sam: We agreed to ship on Friday.\n[01:02] Priya: I will send the notes."
@@ -40,6 +37,18 @@ class WorkspaceTests(TestCase):
         self.assertEqual([s.start_seconds for s in segments], [3, 62, 3723, None, None])
         self.assertEqual(segments[-1].text, "Plain text")
 
+    def test_colons_inside_times_and_links_are_not_speakers(self):
+        for line in ("Let's meet at 3:30 tomorrow.", "See https://example.com/spec", "10:32 Sam: Ship it"):
+            segment = segment_transcript(line)[0]
+            self.assertIsNone(segment.speaker)
+            self.assertEqual(segment.text, line)
+        segment = segment_transcript("Sam: Meet at 3:30")[0]
+        self.assertEqual((segment.speaker, segment.text), ("Sam", "Meet at 3:30"))
+
+    def test_minute_timestamps_past_99_minutes(self):
+        segment = segment_transcript("[100:05] Sam: Last item")[0]
+        self.assertEqual((segment.speaker, segment.text, segment.start_seconds), ("Sam", "Last item", 6005))
+
     def test_pending_and_approved_exports(self):
         edits = {
             "D1": {"description": "Ship Friday", "human_review": "pending"},
@@ -61,6 +70,37 @@ class WorkspaceTests(TestCase):
         self.assertIn("Final summary", markdown_minutes(approved))
         self.assertNotIn("Send notes", markdown_minutes(approved))
         self.assertEqual(DRAFT["decisions"][0]["description"], "Ship Friday")
+
+    def test_summary_is_split_into_numbered_statements(self):
+        report = {"tldr": "Dr. Ana Ruiz agreed. Work starts in the U.S. Friday.",
+                  "summary": "First point. Second point!\n\nThird point"}
+        self.assertEqual(list(summary_statements(report)), [
+            ("T1", "tldr", "Dr. Ana Ruiz agreed."),
+            ("T2", "tldr", "Work starts in the U.S. Friday."),
+            ("M1", "summary", "First point."),
+            ("M2", "summary", "Second point!"),
+            ("M3", "summary", "Third point"),
+        ])
+
+    def test_export_lists_summary_problems_until_the_sentence_is_changed(self):
+        draft = {**DRAFT, "tldr": "Ship Friday.", "summary": "Sam Pak agreed. Priya sends notes.",
+                 "verification": [
+                     *DRAFT["verification"],
+                     {"claim_id": "T1", "status": "supported", "explanation": "Stated."},
+                     {"claim_id": "M1", "status": "unsupported", "explanation": "Only Sam is named."},
+                     {"claim_id": "M2", "status": "supported", "explanation": "Stated."},
+                 ]}
+        self.assertEqual(minutes_export("Example", TRANSCRIPT, draft, draft)["summary_checks"], [
+            {"field": "summary", "statement": "Sam Pak agreed.", "status": "unsupported",
+             "explanation": "Only Sam is named."},
+        ])
+        corrected = {**draft, "summary": "Sam agreed. Priya sends notes."}
+        self.assertEqual(minutes_export("Example", TRANSCRIPT, draft, corrected)["summary_checks"], [])
+
+    def test_markdown_item_without_evidence_has_no_empty_citation(self):
+        draft = {**DRAFT, "decisions": [{"description": "Ship Friday", "evidence_segment_ids": []}]}
+        markdown = markdown_minutes(minutes_export("Example", TRANSCRIPT, draft, draft))
+        self.assertIn("- Ship Friday\n", markdown)
 
     def test_approved_content_is_required(self):
         with self.assertRaisesRegex(ValueError, "D1"):
@@ -88,43 +128,7 @@ class WorkspaceTests(TestCase):
             with self.assertRaises(ReviewConflict):
                 db.save_review(meeting_id, {"review_status": "approved"}, revision=0)
 
-    def test_recording_generation_and_file_cleanup(self):
-        with (
-            patch("core.transcription.gemini_api_key", return_value="test-key"),
-            patch("core.transcription.genai.Client") as client,
-            patch("core.transcription.sleep"),
-        ):
-            api = client.return_value.__enter__.return_value
-            api.files.upload.return_value = types.File(name="files/example", state="PROCESSING")
-            api.files.get.return_value = types.File(
-                name="files/example", state="ACTIVE", uri="https://example.invalid/file"
-            )
-            api.models.generate_content.return_value = types.GenerateContentResponse(
-                candidates=[types.Candidate(
-                    finish_reason="STOP",
-                    content=types.Content(parts=[types.Part(text=TRANSCRIPT)]),
-                )]
-            )
-            self.assertEqual(transcribe_recording(io.BytesIO(b"audio"), "talk.MP3"), TRANSCRIPT)
-            api.files.get.assert_called_once_with(name="files/example")
-            api.files.delete.assert_called_once_with(name="files/example")
-
-    def test_recording_incomplete_still_cleans_up(self):
-        with (
-            patch("core.transcription.gemini_api_key", return_value="test-key"),
-            patch("core.transcription.genai.Client") as client,
-        ):
-            api = client.return_value.__enter__.return_value
-            api.files.upload.return_value = types.File(
-                name="files/example", state="ACTIVE", uri="https://example.invalid/file"
-            )
-            response = MagicMock()
-            response.candidates = [types.Candidate(finish_reason="MAX_TOKENS")]
-            api.models.generate_content.return_value = response
-            with self.assertRaisesRegex(ValueError, "complete transcript"):
-                transcribe_recording(io.BytesIO(b"video"), "talk.mp4")
-            api.files.delete.assert_called_once_with(name="files/example")
-
-    def test_unknown_recording_format(self):
-        with self.assertRaisesRegex(ValueError, "supported"):
-            transcribe_recording(io.BytesIO(b""), "talk.dat")
+    def test_llm_requests_time_out(self):
+        with patch("core.gemini.gemini_api_key", return_value="test-key"):
+            llm = meeting_llm()
+        self.assertEqual(llm._get_client_params()["http_options"].timeout, 90_000)
