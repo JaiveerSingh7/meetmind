@@ -33,6 +33,12 @@ The two browser runs use Gemini. The recording command expects the public clip p
 
 ## Observed results
 
+### Review sections and download formats, December 17, 2026
+
+- **Local suite:** 48 tests passed. New tests cover every download format, long and non-English PDF text, changing a saved decision, and escaping in review rows.
+- **Chromium:** the sample transcript run passed with live Gemini drafting, review, rejection, JSON, PDF, and Markdown downloads, and reopening. The recording run was not repeated.
+- **Layout:** Review had no horizontal overflow at 390 px. An edit followed at once by **Save review** was saved with one click.
+
 ### Local transcription and summary check, December 17, 2026
 
 - **Local transcription:** all ten example meetings were transcribed without a Gemini key.

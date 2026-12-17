@@ -4,7 +4,7 @@
 
 1. Start Streamlit and open [MeetMind](http://127.0.0.1:8501). Select **Transcript → Load sample transcript → Generate draft**.
 2. Open on **Minutes**. Read the TL;DR and detailed summary, then show the PostgreSQL decision, Priya's authentication task due Thursday, Rahul's database schema task due Friday, and the open mobile-app question. In **Review**, expand Priya’s task evidence.
-3. Correct an item or edit the summary, then approve or reject each item. Save the review and return to **Minutes**. Download the Word document and paste the formatted clipboard version into a document or email. The **Transcript** tab offers the complete text as a separate download.
+3. Correct an item or edit the summary, then approve or reject each item. Save the review and return to **Minutes**. Download a Word document or PDF and paste the formatted clipboard version into a document or email. The **Transcript** tab offers the complete text as a separate download.
 4. Open one of the public meeting drafts from the library or upload an excerpt and generate a fresh draft. Expand a flagged claim, then use its segment ID in **Transcript** to listen to the supporting dialogue. Explain why a previously completed decision or a standing responsibility may need to be rejected.
 5. Close and reopen the workspace. Open the draft from **Meeting library** to show that the report and latest saved review persist.
 

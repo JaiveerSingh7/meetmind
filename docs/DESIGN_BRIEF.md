@@ -42,7 +42,7 @@ flowchart LR
   D --> E[AI checks each item against the transcript]
   E --> F[Draft saved to library]
   F --> G[User edits, approves, rejects]
-  G --> H[Export: Word, clipboard, Markdown, JSON]
+  G --> H[Export: Word, PDF, text, Markdown, JSON, clipboard]
 ```
 
 | Step | Typical wait | Notes |
@@ -179,7 +179,8 @@ For drafts, a warning appears above the document when the AI could not confirm p
 
 A **Share minutes** panel offers:
 
-- **Download Word**, the primary action.
+- **File format**, a menu with Word, PDF, plain text, Markdown, and JSON, and a line on what each is best for.
+- **Download**, the primary action, named after the format, such as "Download PDF".
 - **Copy formatted minutes**, which confirms with "Copied". If the browser blocks copying, a text box appears with "Press Ctrl+C or ⌘C to copy".
 - For drafts, the note "Draft exports are marked pending review."
 
@@ -187,27 +188,28 @@ A **Share minutes** panel offers:
 
 Screenshots: `05-meeting-review.png`, `11-mobile-review.png`
 
-This is one long form saved with a single button:
+Five bordered sections with large headings hold collapsed rows. A row shows the review decision, an **AI: check this** badge when the AI did not confirm the item, and the start of the text. Selecting a row opens it. One button saves everything:
 
-- Editable **TL;DR** and **Meeting summary**. Both are required. Under each field, the AI check shows one of these:
+- **What do Pending, Approve, and Reject do?**, a collapsed explanation.
+- **Summary** section: editable **TL;DR** and **Meeting summary**. Both are required. Under each field, the AI check shows one of these:
   - A "supported" badge when every sentence was confirmed.
   - A card for each questioned sentence, with its verdict, the sentence, and the reason, such as "The transcript names only Elena, not Elena Kagan." A card disappears after the user changes that sentence and saves.
   - "You changed the sentences the AI questioned."
   - For older meetings: "This draft was made before the AI checked summaries. Compare it with the transcript."
-- Four sections: Decisions, Action items, Discussion, Open questions. An empty section reads "No items in this section."
-- One card for each item:
-  - ID, such as `A1`.
-  - Topic, for discussion points only. It is not editable.
+- Four item sections: Decisions, Action items, Discussion, Open questions. Each shows counts, such as "2 items · 1 pending · 1 approved". An empty section reads "No items in this section."
+- Inside each item row:
+  - Review decision: Pending, Approve, or Reject, with the item ID, such as `A1`. The row and counts update at once.
+  - Topic, for discussion points only, shown in the row title. It is not editable.
   - Editable text.
   - Editable **Owner** and **Deadline**, for action items only. Both are free text, so a deadline can be "Thursday" or "end of Q3".
   - AI verdict badge: "supported", "needs review", or "unsupported".
-  - Expandable evidence: each cited segment with its ID, time, speaker, and text, followed by the AI's explanation.
-  - Review decision: Pending, Approve, or Reject.
-- **Save review**, at the very bottom.
+  - Evidence: each cited segment with its ID, time, speaker, and text, followed by the AI's explanation.
+- **Save review**, at the bottom, with a notice above it when there are unsaved changes.
 
 | State | Current message or behavior |
 | --- | --- |
-| Saved | "Review saved." |
+| Saved | "Review saved. The minutes and downloads are up to date." |
+| Unsaved changes | "You have unsaved changes. The minutes and downloads update after you save." |
 | Empty TL;DR | "Enter a TL;DR before saving." |
 | Empty summary | "Enter a meeting summary before saving." |
 | Approved item with no text | "Enter text for approved item D1." |
@@ -230,10 +232,9 @@ Meetings created from text have no player or menu.
 
 Screenshot: `07-meeting-export.png`
 
-- **Download Markdown** and **Download JSON**.
-- For drafts: "These exports are labeled as drafts. Save a decision for every item to approve the minutes."
-
-This page is nearly empty. Combining it with Share minutes is a reasonable option.
+- The same **File format** menu and download button as Share minutes.
+- For drafts, a notice that the download is marked as a draft, includes pending items, and leaves out rejected ones.
+- For approved minutes: "These minutes are approved. The download includes approved items only."
 
 ## 5. Rules to keep
 
@@ -254,8 +255,8 @@ Buttons (primary, secondary, quiet, disabled), text input, text area, file uploa
 
 These come from looking at the running app.
 
-1. **Review is very long.** Seven items make a page about 3,800 px tall. **Save review** is only at the bottom, and unsaved changes are not shown.
-2. **Nothing directs attention.** Supported and unsupported items have equal weight, in document order. Users cannot filter to what needs checking.
+1. **Long reviews need scrolling.** Rows are collapsed, but **Save review** is only at the bottom.
+2. **Review cannot be filtered.** Flagged items carry a badge but stay in document order.
 3. **Evidence and playback are separated.** Evidence is on Review and the player is on Transcript. To listen, the user must remember a segment ID and change tabs.
 4. **The transcript is hard to read.** It appears as pale, disabled text in a scrolling box, without separation between speakers.
 5. **Status is not distinct.** "Pending review" and "Approved" use the same lime label.
@@ -376,7 +377,7 @@ Where a caption in a screenshot differs from this text, use this text.
 | `02-intake-public-recordings.png` | Example recordings expanded |
 | `03-intake-transcript.png` | Transcript input with the sample loaded |
 | `04-meeting-minutes.png` | Minutes tab |
-| `05-meeting-review.png` | Review tab with evidence open and all three verdicts |
+| `05-meeting-review.png` | Review tab with one item open |
 | `06-meeting-transcript.png` | Transcript tab with video |
 | `07-meeting-export.png` | Export tab |
 | `08-mobile-intake.png` | New meeting on mobile |

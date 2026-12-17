@@ -1,5 +1,7 @@
 # MeetMind architecture
 
+For a simpler overview, start with [How MeetMind works](HOW_IT_WORKS.md).
+
 MeetMind implements the P30 meeting intelligence workflow. Its final output is minutes that a person has reviewed and approved.
 
 ```mermaid
@@ -12,7 +14,7 @@ flowchart LR
   E --> F[Evidence verifier]
   F --> G[SQLite draft]
   G --> H[Human review and playback]
-  H --> I[Word, clipboard, Markdown, and JSON]
+  H --> I[Word, PDF, text, Markdown, JSON, and clipboard]
   H --> G
 ```
 
@@ -23,7 +25,7 @@ flowchart LR
 - [core/segmenter.py](../core/segmenter.py) turns transcript lines into an ordered set of segments such as `S7`. Plain text and timestamps in the form `[03:15] Speaker: Text` both work. Video and audio playback use timestamps from the saved transcript.
 - [MeetingFlow](../flows/meeting_flow.py) runs the decision, action, and minutes crews in sequence. Each receives the whole transcript in one request and has no tools, because every tool use would send the transcript again. They return Pydantic outputs with evidence IDs. Invalid evidence IDs are removed, and an item left without evidence is kept and marked unsupported. The verifier then checks each item against its evidence, and each TL;DR and summary sentence against the whole transcript. Sentence verdicts use IDs such as `T1` and `M1`.
 - [core/library.py](../core/library.py) saves transcript, recording, and initial report together in SQLite. A separate review snapshot preserves the AI draft, and a revision check prevents one browser session from overwriting another session's newer review. The local database stores the latest review, so save after editing.
-- [core/review.py](../core/review.py) validates approvals and builds the shared report. [core/minutes_document.py](../core/minutes_document.py) renders its Word, formatted clipboard, and plain-text representations. Draft exports carry an explicit status and approved exports exclude rejected items. Exports keep original claim IDs and include evidence for approved items only. An edited item carries an edit marker. Its original AI verdict applies to the draft wording and is omitted from the edited export item.
+- [core/review.py](../core/review.py) validates approvals and builds the shared report. [core/minutes_document.py](../core/minutes_document.py) renders its Word, PDF, formatted clipboard, and plain-text representations and lists the download formats. The PDF uses the Noto Sans font in [assets/fonts](../assets/fonts), because a hosted copy may have no fonts. Draft exports carry an explicit status and approved exports exclude rejected items. Exports keep original claim IDs and include evidence for approved items only. An edited item carries an edit marker. Its original AI verdict applies to the draft wording and is omitted from the edited export item.
 
 ## Operating limits
 

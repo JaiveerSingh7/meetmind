@@ -1,12 +1,22 @@
-"""Shareable minutes for the preview, clipboard, and Word."""
+"""Shareable minutes for the preview, clipboard, and downloads."""
+from functools import cache
 from html import escape
 from io import BytesIO
+import json
+from pathlib import Path
 import re
+from typing import Callable, NamedTuple
 
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
+from fontTools.ttLib import TTFont
+from fpdf import FPDF
 
-from core.review import SECTIONS
+from core.review import SECTIONS, markdown_minutes
+
+
+# Bundled because a hosted copy may have no fonts. Covers Latin, Greek, and Cyrillic.
+FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 
 
 # Word files are XML, which cannot store these. Pasted text can contain them.
@@ -140,3 +150,94 @@ def minutes_docx(report):
     output = BytesIO()
     document.save(output)
     return output.getvalue()
+
+
+class MinutesPDF(FPDF):
+    def footer(self):
+        self.set_y(-14)
+        self.set_font("NotoSans", size=8)
+        self.set_text_color(110, 105, 130)
+        self.cell(0, 8, f"Page {self.page_no()} of {{nb}}", align="C")
+
+
+def pdf_text(text):
+    return word_text(text).replace("\t", " ").replace("\r", "")
+
+
+def minutes_pdf(report):
+    pdf = MinutesPDF(format="A4")
+    pdf.set_margins(20, 18)
+    pdf.set_auto_page_break(True, margin=20)
+    pdf.add_font("NotoSans", "", FONTS / "NotoSans-Regular.ttf")
+    pdf.add_font("NotoSans", "B", FONTS / "NotoSans-Bold.ttf")
+    pdf.set_title(pdf_text(report["title"]))
+    pdf.set_subject(review_label(report))
+    pdf.add_page()
+
+    def write(text, size=10.5, *, bold=False, color=(36, 35, 63), indent=0, after=2):
+        pdf.set_font("NotoSans", "B" if bold else "", size)
+        pdf.set_text_color(*color)
+        pdf.set_x(pdf.l_margin + indent)
+        pdf.multi_cell(0, size * 0.52, pdf_text(text), align="L", new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(after)
+
+    write(review_label(report), 9.5, color=(110, 105, 130))
+    write(report["title"], 22, bold=True, color=(33, 24, 72), after=4)
+    for heading, kind, items in minutes_content(report):
+        pdf.ln(2)
+        # Keep a heading with the first lines below it.
+        if pdf.will_page_break(22):
+            pdf.add_page()
+        write(heading, 13.5, bold=True, color=(82, 65, 163))
+        if kind == "table":
+            # A table row cannot span pages, so a long task would fail there.
+            for task, owner, deadline in items:
+                write(f"• {task}", after=0.5)
+                write(f"Owner: {owner}  ·  Due: {deadline}", 9.5, color=(110, 105, 130), indent=4)
+            if not items:
+                write("No action items recorded.")
+        else:
+            for item in items:
+                write(f"• {item}" if kind == "list" else item)
+    return bytes(pdf.output())
+
+
+@cache
+def pdf_characters():
+    with TTFont(FONTS / "NotoSans-Regular.ttf") as font:
+        return frozenset(font.getBestCmap())
+
+
+def pdf_missing_characters(report):
+    """Return the characters in the minutes that the PDF font cannot draw."""
+    text = pdf_text(minutes_text(report))
+    return sorted({char for char in text if char != "\n" and ord(char) not in pdf_characters()})
+
+
+def minutes_json(report):
+    return json.dumps(report, indent=2, ensure_ascii=False)
+
+
+class ExportFormat(NamedTuple):
+    name: str
+    extension: str
+    mime: str
+    render: Callable
+    description: str
+
+
+EXPORT_FORMATS = {
+    file_format.extension: file_format for file_format in (
+        ExportFormat("Word", "docx",
+                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                     minutes_docx, "Best for editing or adding your own template."),
+        ExportFormat("PDF", "pdf", "application/pdf", minutes_pdf,
+                     "Best for sending or printing a fixed copy."),
+        ExportFormat("Plain text", "txt", "text/plain", minutes_text,
+                     "Best for chat or a simple email."),
+        ExportFormat("Markdown", "md", "text/markdown", markdown_minutes,
+                     "Best for wikis and repositories. Includes the cited transcript lines."),
+        ExportFormat("JSON", "json", "application/json", minutes_json,
+                     "Best for other software. Includes evidence, AI verdicts, and edit markers."),
+    )
+}

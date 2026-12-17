@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from base64 import b64encode
 from contextlib import nullcontext
 from html import escape
@@ -10,8 +11,10 @@ import streamlit as st
 from core.access import require_access
 from core.gemini import GEMINI_MODEL, gemini_api_key
 from core.library import MeetingLibrary, ReviewConflict
-from core.minutes_document import brief, minutes_docx, minutes_html, minutes_text
-from core.review import SECTIONS, apply_review, claims, markdown_minutes, minutes_export
+from core.minutes_document import (
+    EXPORT_FORMATS, brief, minutes_html, minutes_text, pdf_missing_characters,
+)
+from core.review import SECTIONS, apply_review, claims, minutes_export
 from core.segmenter import segment_transcript, time_label
 from core.transcription import RECORDING_TYPES, transcribe_recording
 from flows.meeting_flow import MeetingFlow
@@ -20,6 +23,25 @@ from flows.meeting_flow import MeetingFlow
 ROOT = Path(__file__).resolve().parent
 MAX_TRANSCRIPT_CHARS = 200_000
 REVIEW_CHOICES = {"pending": "Pending", "approve": "Approve", "reject": "Reject"}
+REVIEW_BADGES = {
+    "pending": ":orange-badge[Pending]",
+    "approve": ":green-badge[Approved]",
+    "reject": ":red-badge[Rejected]",
+}
+REVIEW_HELP = """
+- **Pending**: not decided yet. The item stays in the minutes, and the minutes stay a draft.
+- **Approve**: the item is correct, including any edits you made to it. It goes into the final minutes.
+- **Reject**: the item is wrong or not needed. It is left out of the minutes and every download.
+
+To fix an item, edit its text, owner, or deadline, then approve it. Nothing changes until you select
+**Save review**. After that, the Minutes tab and every download use your version.
+
+The minutes become **Approved** when no item is pending. You can come back and change any decision later.
+Setting an item to Pending turns the minutes back into a draft. The AI's original draft is always kept.
+
+Rejecting an item does not rewrite the TL;DR or summary, so edit those if they mention it.
+Owner and deadline are text in the minutes. MeetMind does not notify anyone.
+"""
 LOGGER = logging.getLogger(__name__)
 CLIPBOARD_SCRIPT = (ROOT / "ui" / "clipboard.js").read_text(encoding="utf-8")
 RECORDINGS_DIR = ROOT / "meeting-recordings"
@@ -212,16 +234,29 @@ def copy_control(label, plain, rich=""):
     )
 
 
+def export_picker(report, key):
+    """Offer the saved minutes in any format."""
+    extension = st.selectbox(
+        "File format", list(EXPORT_FORMATS), key=f"{key}_format",
+        format_func=lambda ext: f"{EXPORT_FORMATS[ext].name} (.{ext})",
+    )
+    chosen = EXPORT_FORMATS[extension]
+    st.caption(chosen.description)
+    if extension == "pdf" and (missing := pdf_missing_characters(report)):
+        st.warning(f"The PDF font cannot show: {' '.join(missing[:12])}. Use Word for these minutes.")
+    st.download_button(
+        f"Download {chosen.name}", chosen.render(report), f"meeting-minutes.{extension}", chosen.mime,
+        key=f"{key}_download", type="primary", icon=":material/download:", width="stretch",
+        on_click="ignore",
+    )
+
+
 def render_minutes(report):
     paper, tools = st.columns([2.6, 1], gap="large")
     with tools:
         with st.container(border=True, key="share_minutes"):
             st.subheader("Share minutes")
-            st.download_button(
-                "Download Word", minutes_docx(report), "meeting-minutes.docx",
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                type="primary", icon=":material/download:", width="stretch",
-            )
+            export_picker(report, "minutes")
             copy_control("Copy formatted minutes", minutes_text(report), minutes_html(report))
             st.caption("Paste into email, Docs, Word, or chat.")
             if report["review_status"] == "draft":
@@ -287,6 +322,129 @@ def render_summary_check(document, verdicts, field, prefix):
             st.text(problem["explanation"])
 
 
+def item_label(status, text, flag=""):
+    """Build an expander label, with the meeting text escaped so it cannot add Markdown."""
+    text = " ".join(text.split())
+    text = text if len(text) <= 90 else f"{text[:90].rstrip()}…"
+    escaped = re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", text)
+    return " ".join(filter(None, [status, flag, escaped]))
+
+
+def render_evidence(item, segments, verdict):
+    st.markdown("**Evidence from the transcript**")
+    cited = [segments[sid] for sid in item["evidence_segment_ids"] if sid in segments]
+    if not cited:
+        st.caption("No transcript line was cited.")
+    for segment in cited:
+        time = f" · {time_label(segment.start_seconds)}" if segment.start_seconds is not None else ""
+        speaker = f"{segment.speaker}: " if segment.speaker else ""
+        st.text(f"{segment.id}{time}  {speaker}{segment.text}")
+    if verdict:
+        verdict_badge(verdict["status"])
+        st.text(verdict["explanation"])
+
+
+def render_review_item(section, claim_id, field, item, segments, verdict, key):
+    """Draw one collapsed item and return the reviewer's current values for it."""
+    def current(name, default):
+        # Read before the widgets are drawn, so the label shows unsaved choices.
+        return st.session_state.get(f"{key}_{name}", default)
+
+    saved_status = item.get("human_review", "pending")
+    status = current("decision", saved_status)
+    text = current("text", item[field])
+    if section == "discussion_points":
+        text = f"{item['topic']} — {text}"
+    if section == "action_items":
+        text += f" — {current('owner', item.get('owner')) or 'Unassigned'}"
+    flag = ":violet-badge[AI: check this]" if verdict and verdict["status"] != "supported" else ""
+    edit = {}
+    with st.expander(item_label(REVIEW_BADGES[status], text, flag), key=f"{key}_item"):
+        edit["human_review"] = st.radio(
+            f"Your decision · {claim_id}", list(REVIEW_CHOICES), horizontal=True,
+            format_func=REVIEW_CHOICES.get, index=list(REVIEW_CHOICES).index(saved_status),
+            key=f"{key}_decision",
+        )
+        edit[field] = st.text_area(f"Text · {claim_id}", item[field], height=85, key=f"{key}_text")
+        if section == "action_items":
+            left, right = st.columns(2)
+            edit["owner"] = left.text_input("Owner", item.get("owner") or "", key=f"{key}_owner")
+            edit["deadline"] = right.text_input("Deadline", item.get("deadline") or "",
+                                                key=f"{key}_deadline")
+        render_evidence(item, segments, verdict)
+    return edit
+
+
+@st.fragment
+def render_review_editor(library, meeting, current, revision, document, segments, verdicts):
+    """Edit the review. As a fragment, it updates without redrawing the other tabs."""
+    draft = meeting["draft"]
+    form_key = f"{meeting['id']}_{revision}_{st.session_state.get('capture_revision', 0)}"
+    with st.expander("What do Pending, Approve, and Reject do?", icon=":material/help:"):
+        st.markdown(REVIEW_HELP)
+
+    with st.container(border=True, key="review_section_summary"):
+        st.header("Summary")
+        saved_tldr = brief(document)
+        fields = {}
+        for name, label, saved, prefix, height in (
+            ("tldr", "TL;DR", saved_tldr, "T", 95),
+            ("summary", "Meeting summary", current["summary"], "M", 220),
+        ):
+            problems = sum(check["field"] == name for check in document["summary_checks"])
+            flag = f":violet-badge[AI: {problems} to check]" if problems else ""
+            value = st.session_state.get(f"{form_key}_{name}", saved)
+            with st.expander(item_label(f"**{label}**", value, flag), key=f"{form_key}_{name}_item"):
+                fields[name] = st.text_area(label, saved, height=height, key=f"{form_key}_{name}",
+                                            help="Use blank lines between paragraphs."
+                                            if name == "summary" else None)
+                render_summary_check(document, verdicts, name, prefix)
+
+    edits = {}
+    items = list(claims(current))
+    for section, (label, _, _) in SECTIONS.items():
+        section_items = [entry for entry in items if entry[1] == section]
+        with st.container(border=True, key=f"review_section_{section}"):
+            st.header(label)
+            if not section_items:
+                st.caption("No items in this section.")
+                continue
+            statuses = [st.session_state.get(f"{form_key}_{claim_id}_decision",
+                                             item.get("human_review", "pending"))
+                        for claim_id, _, _, item in section_items]
+            count = len(section_items)
+            st.caption(" · ".join([f"{count} {'item' if count == 1 else 'items'}"] + [
+                f"{statuses.count(status)} {word}"
+                for status, word in (("pending", "pending"), ("approve", "approved"), ("reject", "rejected"))
+                if status in statuses
+            ]))
+            for claim_id, _, field, item in section_items:
+                edits[claim_id] = render_review_item(
+                    section, claim_id, field, item, segments, verdicts.get(claim_id),
+                    f"{form_key}_{claim_id}",
+                )
+
+    unsaved = fields != {"tldr": saved_tldr, "summary": current["summary"]} or any(
+        value != (item.get(name) or ("pending" if name == "human_review" else ""))
+        for claim_id, _, _, item in items for name, value in edits[claim_id].items()
+    )
+    if unsaved:
+        st.info("You have unsaved changes. The minutes and downloads update after you save.")
+    if st.button("Save review", type="primary", key=f"{form_key}_save",
+                 disabled=revision != meeting["revision"]):
+        try:
+            reviewed = apply_review(draft, fields["summary"], edits, tldr=fields["tldr"])
+            library.save_review(meeting["id"], reviewed, revision)
+        except (ValueError, ReviewConflict) as exc:
+            st.error(str(exc))
+        else:
+            st.session_state.pop("review_snapshot", None)
+            st.session_state.review_saved = True
+            st.rerun()
+    if st.session_state.pop("review_saved", False):
+        st.success("Review saved. The minutes and downloads are up to date.")
+
+
 def render_review(library, meeting):
     meeting_id = meeting["id"]
     draft = meeting["draft"]
@@ -325,80 +483,17 @@ def render_review(library, meeting):
     with source_tab:
         render_source(library, meeting, segments)
     with review_tab:
-        st.caption("Edit, approve or reject each item. AI verdicts apply to the original draft.")
-        form_key = f"{meeting_id}_{revision}_{st.session_state.get('capture_revision', 0)}"
-        edits = {}
-        with st.form(form_key):
-            tldr = st.text_area("TL;DR", brief(document), height=95)
-            render_summary_check(document, verdicts, "tldr", "T")
-            summary = st.text_area("Meeting summary", current["summary"], height=220,
-                                   help="Use blank lines between paragraphs.")
-            render_summary_check(document, verdicts, "summary", "M")
-            for section, (label, _, _) in SECTIONS.items():
-                st.subheader(label)
-                section_items = [entry for entry in items if entry[1] == section]
-                if not section_items:
-                    st.caption("No items in this section.")
-                for claim_id, _, field, item in section_items:
-                    with st.container(border=True):
-                        edit = {}
-                        edits[claim_id] = edit
-                        st.caption(claim_id)
-                        if section == "discussion_points":
-                            st.text(item["topic"])
-                        edit[field] = st.text_area(
-                            f"{label} · {claim_id}", item[field], height=85,
-                            key=f"{form_key}_{claim_id}_text", label_visibility="collapsed",
-                        )
-                        if section == "action_items":
-                            left, right = st.columns(2)
-                            edit["owner"] = left.text_input("Owner", item.get("owner") or "",
-                                                            key=f"{form_key}_{claim_id}_owner")
-                            edit["deadline"] = right.text_input("Deadline", item.get("deadline") or "",
-                                                                key=f"{form_key}_{claim_id}_deadline")
-                        verdict = verdicts.get(claim_id)
-                        if verdict:
-                            verdict_badge(verdict["status"])
-                        with st.expander(f"Evidence · {claim_id}"):
-                            for sid in item["evidence_segment_ids"]:
-                                if sid in segments:
-                                    segment = segments[sid]
-                                    time = (f" · {time_label(segment.start_seconds)}"
-                                            if segment.start_seconds is not None else "")
-                                    speaker = f"{segment.speaker}: " if segment.speaker else ""
-                                    st.text(f"{sid}{time}  {speaker}{segment.text}")
-                            if verdict:
-                                st.text(verdict["explanation"])
-                        edit["human_review"] = st.radio(
-                            "Review decision", list(REVIEW_CHOICES), horizontal=True,
-                            format_func=REVIEW_CHOICES.get, label_visibility="collapsed",
-                            index=list(REVIEW_CHOICES).index(item.get("human_review", "pending")),
-                            key=f"{form_key}_{claim_id}_decision",
-                        )
-            saved = st.form_submit_button(
-                "Save review", type="primary", disabled=revision != meeting["revision"]
-            )
-        if saved:
-            try:
-                reviewed = apply_review(draft, summary, edits, tldr=tldr)
-                library.save_review(meeting_id, reviewed, revision)
-            except (ValueError, ReviewConflict) as exc:
-                st.error(str(exc))
-            else:
-                st.session_state.pop("review_snapshot", None)
-                st.session_state.review_saved = True
-                st.rerun()
-        if st.session_state.pop("review_saved", False):
-            st.success("Review saved.")
+        render_review_editor(library, meeting, current, revision, document, segments, verdicts)
     with export_tab:
-        st.subheader("More export formats")
+        st.header("Export minutes")
         if document["review_status"] == "draft":
-            st.info("These exports are labeled as drafts. Save a decision for every item to approve the minutes.")
-        left, right = st.columns(2)
-        left.download_button("Download Markdown", markdown_minutes(document),
-                             "meetmind-minutes.md", "text/markdown", type="primary")
-        right.download_button("Download JSON", json.dumps(document, indent=2, ensure_ascii=False),
-                              "meetmind-minutes.json", "application/json")
+            st.info("This download is marked as a draft. It includes pending items and leaves out rejected ones. "
+                    "Approve or reject every item in Review to get the final minutes.")
+        else:
+            st.success("These minutes are approved. The download includes approved items only.")
+        picker, _ = st.columns([1, 1.4])
+        with picker:
+            export_picker(document, "export")
 
 
 def main():

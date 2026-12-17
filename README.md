@@ -24,8 +24,8 @@ Open [MeetMind on localhost](http://127.0.0.1:8501). Without a password, MeetMin
 
 1. Select **Recording** for an MP4, MOV, WebM, MP3, WAV, or M4A. Transcribe it and make any corrections in the transcript editor. Speakers are labeled Speaker 1, Speaker 2, and so on, so replace the labels with names where you can. For existing text, select **Transcript** and upload or paste a UTF-8 transcript.
 2. Select **Generate draft**. The report opens automatically and appears in the meeting library.
-3. The **Minutes** tab opens on a TL;DR, a detailed summary, decisions, and an action table. Select **Download Word** or **Copy formatted minutes**. Draft downloads and copies are labeled until the review is finalized.
-4. In **Review**, edit the TL;DR or summary and check the evidence for each item. The AI also checks each TL;DR and summary sentence against the transcript and shows the ones it could not confirm. Approve or reject each item and save. Approved minutes exclude rejected items. Markdown and JSON are in **Export**.
+3. The **Minutes** tab opens on a TL;DR, a detailed summary, decisions, and an action table. Choose a file format (Word, PDF, plain text, Markdown, or JSON) and download it, or select **Copy formatted minutes**. Draft downloads and copies are labeled until the review is finalized.
+4. In **Review**, select a row to open it. Edit the TL;DR or summary and check the evidence for each item. The AI also checks each TL;DR and summary sentence against the transcript and shows the ones it could not confirm. Approve or reject each item, then select **Save review**. Approved minutes exclude rejected items. You can change a decision later. The **Export** tab offers the same formats.
 5. Use **Transcript** to read, copy, or download the entire transcript as text. For recordings, select the matching segment ID to jump to its estimated playback time.
 
 Recordings are transcribed on this computer. Gemini receives only the transcript text. Use meeting data you have permission to process. The default local database is `.meetmind/meetings.sqlite3` and contains the recording, transcript, draft, and latest saved review. `MEETMIND_DB_PATH` selects a different database. The UI accepts uploads up to 200 MB and analyzes transcripts up to 200,000 characters. Divide larger meetings into agenda sections.
@@ -50,6 +50,7 @@ Everyone with the password shares one meeting library and your Gemini key. Witho
 
 ## Project guides
 
+- [How MeetMind works: features, agents, review, guardrails, and code map](docs/HOW_IT_WORKS.md)
 - [Public meeting recordings and source index](meeting-recordings/README.md)
 - [Architecture and implementation](docs/ARCHITECTURE.md)
 - [Showcase walkthrough and public recordings](docs/SHOWCASE.md)

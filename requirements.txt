@@ -3,6 +3,7 @@ pydantic>=2.8,<3
 crewai[google-genai]==1.15.52
 python-dotenv>=1,<2
 python-docx>=1.2,<2
+fpdf2>=2.8,<3
 faster-whisper>=1.2,<2
 # faster-whisper 1.2 cannot open files with PyAV 19. PyAV 18 is untested.
 av>=17,<18

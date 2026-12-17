@@ -1,9 +1,12 @@
 from io import BytesIO
+import json
 from unittest import TestCase
 
 from docx import Document
 
-from core.minutes_document import minutes_docx, minutes_html, minutes_text
+from core.minutes_document import (
+    EXPORT_FORMATS, minutes_docx, minutes_html, minutes_pdf, minutes_text, pdf_missing_characters,
+)
 from core.review import apply_review, minutes_export
 from tests.test_workspace import DRAFT, TRANSCRIPT
 
@@ -43,3 +46,29 @@ class DocumentTests(TestCase):
         doc = Document(BytesIO(minutes_docx(minutes_export("Plan\x0b B", TRANSCRIPT, draft, draft))))
         self.assertEqual(doc.core_properties.title, "Plan B")
         self.assertIn("Release planning", [p.text for p in doc.paragraphs])
+
+    def test_every_download_format_contains_the_minutes(self):
+        report = minutes_export("Release", TRANSCRIPT, DRAFT, DRAFT)
+        files = {ext: file_format.render(report) for ext, file_format in EXPORT_FORMATS.items()}
+        self.assertEqual(set(files), {"docx", "pdf", "txt", "md", "json"})
+        self.assertTrue(files["docx"].startswith(b"PK"))
+        self.assertTrue(files["pdf"].startswith(b"%PDF-"))
+        self.assertEqual(json.loads(files["json"]), report)
+        for ext in ("txt", "md"):
+            self.assertIn("Ship Friday", files[ext])
+            self.assertIn("pending human review", files[ext])
+
+    def test_pdf_handles_long_unicode_and_control_characters(self):
+        long_task = "Přiveďte Žofii — Ελληνικά Привет " * 300
+        draft = {**DRAFT, "summary": "One\x02\ttwo\r\n\nThree", "action_items": [
+            {"task": long_task, "owner": "x" * 400, "deadline": None, "evidence_segment_ids": ["S2"]},
+        ]}
+        report = minutes_export("Plan\x0b B", TRANSCRIPT, draft, draft)
+        self.assertEqual(pdf_missing_characters(report), [])
+        self.assertGreater(minutes_pdf(report).count(b"/Type /Page\n"), 1)
+
+    def test_pdf_reports_characters_it_cannot_draw(self):
+        draft = {**DRAFT, "summary": "決定 made"}
+        report = minutes_export("Plan", TRANSCRIPT, draft, draft)
+        self.assertEqual(pdf_missing_characters(report), ["定", "決"])
+        self.assertTrue(minutes_pdf(report).startswith(b"%PDF-"))

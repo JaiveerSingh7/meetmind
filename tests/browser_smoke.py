@@ -33,6 +33,11 @@ def intake_smoke(browser, url):
         page.close()
 
 
+def choose_format(page, name):
+    page.locator(".st-key-export_format").get_by_role("combobox").click()
+    page.get_by_role("option", name=name).click()
+
+
 def live_workflow(browser, url, recording):
     page = browser.new_page(accept_downloads=True, permissions=["clipboard-read", "clipboard-write"])
     page.goto(url)
@@ -87,15 +92,25 @@ def live_workflow(browser, url, recording):
         )
 
     page.get_by_role("tab", name="Review", exact=True).click()
+    page.locator("summary", has_text="Meeting summary").click()
     page.get_by_role("textbox", name="Meeting summary").fill("Reviewed in the browser acceptance test.")
-    approvers = page.get_by_text("Approve", exact=True)
-    assert approvers.count() > 1
-    for index in range(approvers.count() - 1):
-        approvers.nth(index).click()
-    page.get_by_text("Reject", exact=True).last.click()
+    pending = page.locator('[class*="st-key-review_section_"] details').filter(
+        has=page.locator("summary").get_by_text("Pending", exact=True)
+    )
+    expect(pending.first).to_be_visible()
+    item_count = pending.count()
+    assert item_count > 1
+    # A decided item leaves the pending list, so the first one is always next.
+    for remaining in range(item_count, 0, -1):
+        pending.first.locator("summary").click()
+        choice = "Approve" if remaining > 1 else "Reject"
+        pending.first.get_by_role("radiogroup").get_by_text(choice, exact=True).click()
+        expect(pending).to_have_count(remaining - 1)
+    expect(page.get_by_text("You have unsaved changes.")).to_be_visible()
     page.get_by_role("button", name="Save review").click()
-    expect(page.get_by_text("Review saved.", exact=True)).to_be_visible(timeout=15_000)
+    expect(page.get_by_text("Review saved.")).to_be_visible(timeout=15_000)
     page.get_by_role("tab", name="Export").click()
+    choose_format(page, "JSON")
     with page.expect_download() as result:
         page.get_by_role("button", name="Download JSON").click()
     export = json.loads(result.value.path().read_text())
@@ -105,11 +120,16 @@ def live_workflow(browser, url, recording):
         item for field in ("action_items", "decisions", "discussion_points", "unresolved_items")
         for item in export[field]
     ]
-    assert len(approved) == approvers.count() - 1
+    assert len(approved) == item_count - 1
     assert all(item["human_review"] == "approve" for item in approved)
     if not recording:
         assert len(export["decisions"]) == 1
         assert {item["owner"] for item in export["action_items"]} == {"Priya", "Rahul"}
+    choose_format(page, "PDF")
+    with page.expect_download() as result:
+        page.get_by_role("button", name="Download PDF").click()
+    assert result.value.path().read_bytes().startswith(b"%PDF-")
+    choose_format(page, "Markdown")
     with page.expect_download() as result:
         page.get_by_role("button", name="Download Markdown").click()
     assert "Reviewed in the browser acceptance test." in result.value.path().read_text()
@@ -119,11 +139,12 @@ def live_workflow(browser, url, recording):
     reopened.goto(url)
     reopened.get_by_role("button", name=title).first.click(timeout=25_000)
     reopened.get_by_role("tab", name="Review", exact=True).click()
+    reopened.locator("summary", has_text="Meeting summary").click()
     expect(reopened.get_by_role("textbox", name="Meeting summary")).to_have_value(
         "Reviewed in the browser acceptance test."
     )
     reopened.get_by_role("tab", name="Export").click()
-    expect(reopened.get_by_role("button", name="Download JSON")).to_be_visible()
+    expect(reopened.get_by_text("These minutes are approved.")).to_be_visible()
     reopened.close()
     print(f"Passed browser workflow and reopen: {title}")
 

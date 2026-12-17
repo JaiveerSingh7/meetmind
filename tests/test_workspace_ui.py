@@ -87,3 +87,53 @@ class IntakeTests(TestCase):
         next(b for b in self.app.button if b.label == "Save review").click().run()
         self.assertFalse(self.app.exception)
         self.assertTrue(any("sentences the AI questioned" in c.value for c in self.app.caption))
+
+    def open_draft(self, draft=DRAFT):
+        self.app.radio(key="source_type_0").set_value("Transcript").run()
+        self.app.text_area(key="pasted_transcript_0").set_value(TRANSCRIPT).run()
+        with patch("flows.meeting_flow.MeetingFlow.kickoff", return_value=draft):
+            self.app.button(key="analyze").click().run()
+        self.assertFalse(self.app.exception)
+
+    def labels(self):
+        return [expander.label for expander in self.app.expander]
+
+    def decide(self, claim_id, choice):
+        next(r for r in self.app.radio if r.label.endswith(claim_id)).set_value(choice).run()
+
+    def save(self):
+        next(b for b in self.app.button if b.label == "Save review").click().run()
+        self.assertFalse(self.app.exception)
+
+    def unsaved(self):
+        return any("unsaved changes" in info.value for info in self.app.info)
+
+    def test_review_decisions_can_be_saved_and_changed_later(self):
+        self.open_draft()
+        self.assertFalse(self.unsaved())
+        self.assertIn(":orange-badge[Pending] Ship Friday", self.labels())
+
+        self.decide("D1", "approve")
+        self.assertIn(":green-badge[Approved] Ship Friday", self.labels())
+        self.assertTrue(self.unsaved())
+        self.decide("A1", "reject")
+        self.save()
+        self.assertFalse(self.unsaved())
+        self.assertTrue(any("are approved" in s.value for s in self.app.success))
+
+        self.decide("A1", "pending")
+        self.save()
+        self.assertFalse(any("are approved" in s.value for s in self.app.success))
+        self.assertIn(":orange-badge[Pending] Send notes — Priya", self.labels())
+
+    def test_review_labels_escape_meeting_text(self):
+        self.open_draft({**DRAFT, "decisions": [
+            {"description": "Use [this](http://x.test) *now*", "evidence_segment_ids": ["S1"]}]})
+        self.assertTrue(any(r"\[this\]\(http\:\/\/x\.test\) \*now\*" in label for label in self.labels()))
+
+    def test_both_download_menus_offer_every_format(self):
+        self.open_draft()
+        for key in ("minutes_format", "export_format"):
+            for extension in ("docx", "pdf", "txt", "md", "json"):
+                self.app.selectbox(key=key).set_value(extension).run()
+                self.assertFalse(self.app.exception)
