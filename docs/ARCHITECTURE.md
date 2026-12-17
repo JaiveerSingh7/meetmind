@@ -28,7 +28,7 @@ flowchart LR
 ## Operating limits
 
 - Reviewers should listen around a cue, particularly near overlapping speech or interruptions. Speaker labels and spellings need review. One person can receive two labels, and short replies can be given to the wrong speaker.
-- Transcription used up to 1.8 GB of memory for an 11-minute recording, and longer recordings need more.
+- One recording is transcribed at a time. Transcription used up to 1.8 GB of memory for an 11-minute recording, and longer recordings need more.
 - The verifier compares claims to the generated or provided transcript. A transcription error can still affect the verifier.
-- SQLite stores uploads locally without app-level encryption or sign-in. Keep the default localhost binding for the single-user workflow. Back up the database to retain past meetings.
+- SQLite stores uploads without encryption. [core/access.py](../core/access.py) opens the app without a password only for a browser on the same computer. Anywhere else it requires `MEETMIND_PASSWORD`. Everyone who signs in shares one library. Back up the database to retain past meetings.
 - Analysis runs while the browser request is active. Long meetings can exceed file, context, or request limits. Split those meetings by agenda section. The public evaluation covers two seven-minute excerpts and one complete short meeting.

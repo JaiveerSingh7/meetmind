@@ -20,7 +20,7 @@ MeetMind turns a meeting recording or transcript into draft minutes. A person ch
 
 **Core promise:** AI writes the draft, a person approves it, and every item can be traced back to the words spoken.
 
-**User:** one person working on their own computer, such as a project coordinator, committee secretary, or team lead. There are no accounts, teams, sharing permissions, or notifications.
+**User:** one person, such as a project coordinator, committee secretary, or team lead. They run MeetMind on their own computer or use a small password-protected online copy. There are no accounts, teams, sharing permissions, or notifications.
 
 **What the user needs, in order:**
 
@@ -81,6 +81,17 @@ New meeting                 Meeting
                             └── Export
 ```
 
+### 4.0 Sign-in, online copy only
+
+No screenshot. The page has the product name, one **Password** field, and a **Sign in** button.
+
+| State | Current message |
+| --- | --- |
+| Wrong password | "That password is not correct." |
+| Owner has not set a password | "This copy is locked. Its owner needs to set MEETMIND_PASSWORD." |
+
+After sign-in, the sidebar adds: "This online copy can lose saved meetings when it restarts. Download what you want to keep."
+
 ### 4.1 Sidebar
 
 Screenshots: `01-intake-recording.png`, `09-mobile-library.png`
@@ -106,7 +117,7 @@ Form, in order:
 4. **Try a public meeting**: a collapsed list of up to 10 example recordings with title and length, such as "Wichita Falls special city council · 4:25". It is hidden when the example files are not on the computer, and disabled when the user has uploaded a file.
 5. **Transcribe recording**: disabled until there is a file.
 6. After transcription: an editable text box, **Check the generated transcript**.
-7. Privacy note: "Gemini receives the transcript text, never the recording. MeetMind saves the meeting on this computer."
+7. Privacy note: "Gemini receives the transcript text, never the recording. MeetMind saves the meeting in its library."
 8. **Generate draft**: disabled until there is transcript text.
 
 Speakers appear as Speaker 1, Speaker 2, and so on. Encourage users to replace the labels with names here, because owners of action items depend on them.
@@ -134,6 +145,7 @@ An uploaded file takes priority, and the text box and sample button are then dis
 | Transcript too long | "Use a transcript under 200,000 characters. Split longer meetings into agenda sections." |
 | No dialogue found | "Enter at least one line of meeting dialogue." |
 | Wrong text encoding | "Upload a UTF-8 text file." |
+| Another transcription is running | "Another recording is being transcribed. Try again when it finishes." |
 | No speech in recording | "No intelligible speech was transcribed." |
 | File has no usable audio | "This file has no readable audio. Check that it plays." |
 | Transcription failed | "Transcription failed. The first run downloads the speech models, so check your connection, then retry." |
@@ -232,7 +244,7 @@ This page is nearly empty. Combining it with Share minutes is a reasonable optio
 5. AI verdicts describe the original draft. They do not update when the user edits an item.
 6. The user can approve an item the AI marked unsupported. The AI verdict is advice.
 7. Evidence is always reachable from its item.
-8. The app always states that recordings stay on this computer and that Gemini receives the transcript text.
+8. The app always states that Gemini receives the transcript text, never the recording.
 
 ## 6. Components
 
@@ -355,6 +367,8 @@ For whoever implements the design.
 `tests/browser_smoke.py` finds controls by their visible labels. Update it when labels change.
 
 ## 13. Screenshot index
+
+Where a caption in a screenshot differs from this text, use this text.
 
 | File | Shows |
 | --- | --- |

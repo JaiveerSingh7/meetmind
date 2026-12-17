@@ -7,6 +7,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from core.access import require_access
 from core.gemini import GEMINI_MODEL, gemini_api_key
 from core.library import MeetingLibrary, ReviewConflict
 from core.minutes_document import brief, minutes_docx, minutes_html, minutes_text
@@ -124,7 +125,7 @@ def render_intake(library):
                     revision, disabled=recording is not None,
                 )
                 has_recording = recording is not None or example is not None
-                st.caption("The recording is transcribed on this computer. You can edit the transcript before analysis.")
+                st.caption("MeetMind transcribes the recording itself, without Gemini. You can edit the transcript before analysis.")
                 if has_recording:
                     source_name = recording.name if recording is not None else example.name
                     mime = RECORDING_TYPES[source_name.rsplit(".", 1)[-1].lower()]
@@ -170,7 +171,7 @@ def render_intake(library):
                         transcript = ""
                         st.error("Upload a UTF-8 text file.")
 
-            st.caption("Gemini receives the transcript text, never the recording. MeetMind saves the meeting on this computer.")
+            st.caption("Gemini receives the transcript text, never the recording. MeetMind saves the meeting in its library.")
             if st.button("Generate draft", type="primary", key="analyze", disabled=not transcript.strip()):
                 if len(transcript) > MAX_TRANSCRIPT_CHARS:
                     st.error(f"Use a transcript under {MAX_TRANSCRIPT_CHARS:,} characters. Split longer meetings into agenda sections.")
@@ -403,6 +404,7 @@ def render_review(library, meeting):
 def main():
     st.set_page_config(page_title="MeetMind", page_icon=":material/graphic_eq:", layout="wide")
     st.html(ROOT / "interface.css")
+    require_access()
     library = MeetingLibrary()
     meeting_id = st.session_state.get("meeting_id")
     with st.sidebar:
@@ -412,6 +414,8 @@ def main():
                   icon=":material/add:")
         st.divider()
         st.subheader("Meeting library")
+        if st.session_state.get("signed_in"):
+            st.caption("This online copy can lose saved meetings when it restarts. Download what you want to keep.")
         meetings = library.list()
         if not meetings:
             st.caption("Saved meetings will appear here.")

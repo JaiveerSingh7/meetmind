@@ -17,6 +17,7 @@ class IntakeTests(TestCase):
             "MEETMIND_DB_PATH": str(Path(root) / "meetings.sqlite3"),
             "GEMINI_API_KEY": "test",
         }))
+        self.enterContext(patch("core.access.is_local", return_value=True))
         self.app = AppTest.from_file(Path(__file__).resolve().parents[1] / "app.py", default_timeout=20).run()
         self.assertFalse(self.app.exception)
 

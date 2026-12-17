@@ -1,5 +1,6 @@
-"""Turn a recording into a speaker-labeled transcript on this computer."""
+"""Turn a recording into a speaker-labeled transcript, without an online service."""
 import os
+from threading import Lock
 from typing import BinaryIO
 
 import numpy as np
@@ -16,7 +17,10 @@ RECORDING_TYPES = {
     "m4a": "audio/mp4",
 }
 SAMPLE_RATE = 16_000
-THREADS = min(8, os.cpu_count() or 1)
+# Hosts often report more cores than they provide, so this can be set by hand.
+THREADS = int(os.getenv("TRANSCRIBE_THREADS") or min(8, os.cpu_count() or 1))
+# Each transcription needs 1 GB of memory or more.
+BUSY = Lock()
 # Lower values separate more voices, and higher values merge similar ones.
 SPEAKER_THRESHOLD = 0.6
 LINE_SECONDS = 30
@@ -103,8 +107,13 @@ def transcript_lines(words, turns):
 def transcribe_recording(recording: BinaryIO, filename: str, on_progress=lambda step, done: None) -> str:
     if filename.rsplit(".", 1)[-1].lower() not in RECORDING_TYPES:
         raise ValueError("Choose a supported audio or video file.")
-    audio = load_audio(recording)
-    words = recognize_words(audio, on_progress)
-    if not words:
-        raise ValueError("No intelligible speech was transcribed.")
-    return "\n".join(transcript_lines(words, find_speakers(audio, on_progress)))
+    if not BUSY.acquire(blocking=False):
+        raise ValueError("Another recording is being transcribed. Try again when it finishes.")
+    try:
+        audio = load_audio(recording)
+        words = recognize_words(audio, on_progress)
+        if not words:
+            raise ValueError("No intelligible speech was transcribed.")
+        return "\n".join(transcript_lines(words, find_speakers(audio, on_progress)))
+    finally:
+        BUSY.release()

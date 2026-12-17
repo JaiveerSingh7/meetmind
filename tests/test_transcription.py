@@ -69,6 +69,17 @@ class RecordingTests(TestCase):
             text = transcribe_recording(tone(), "talk.WAV", lambda *step: progress.append(step))
         self.assertEqual(text, "[00:00] Speaker 1: Hello.")
 
+    def test_only_one_recording_at_a_time(self):
+        def second_request(audio, on_progress):
+            with self.assertRaisesRegex(ValueError, "Another recording"):
+                transcribe_recording(tone(), "second.wav")
+            return []
+
+        with patch("core.transcription.recognize_words", side_effect=second_request):
+            for _ in range(2):  # The lock is free again after a failure.
+                with self.assertRaisesRegex(ValueError, "No intelligible speech"):
+                    transcribe_recording(tone(), "first.wav")
+
     def test_no_speech(self):
         with patch("core.transcription.recognize_words", return_value=[]):
             with self.assertRaisesRegex(ValueError, "No intelligible speech"):
